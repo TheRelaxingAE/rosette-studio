@@ -20,7 +20,12 @@ const DETAIL = [
   ["weight", "Line width", .2, 2.4, .05, v => v.toFixed(2), "w"],
   ["alpha", "Opacity", .2, 1, .01, v => Math.round(v * 100) + "%", "o"],
 ];
+// Light is kept apart from the shape: presets and Randomize change the shape and leave the glow as you set it.
+const LIGHT = [
+  ["glow", "Glow", 0, 1, .01, v => Math.round(v * 100) + "%", "g"],
+];
 const CONTROLS = [...SHAPE, ...DETAIL];
+const SAVED = [...CONTROLS, ...LIGHT];
 const COLORS = ["#f5c84b", "#e8e4da", "#7cc4ff", "#ff8a7a", "#9be3a4"];
 
 const BASE = { petals: 5, layers: 4, depth: .36, twist: 0, taper: 0, ripple: 0, freq: 3, weight: .7, alpha: .8 };
@@ -35,7 +40,7 @@ const PRESETS = [
   ["Spiral", { petals: 9, layers: 30, depth: .3, twist: .5, taper: .022, weight: .45 }],
 ].map(([name, values]) => ({ name, values: { ...BASE, ...values } }));
 
-let state = { ...BASE, line: COLORS[0], line2: "#7cc4ff", twoTone: false, bg: "night", motion: reduced ? "still" : "spin" };
+let state = { ...BASE, line: COLORS[0], line2: "#7cc4ff", twoTone: false, glow: .35, glowOn: "all", bg: "night", motion: reduced ? "still" : "spin" };
 
 // ---------- Drawing ----------
 
@@ -67,21 +72,65 @@ function pathsMarkup(s, open, size, quality) {
   return layerPaths(s, open, size, quality).map((d, j) => '<path d="' + d + '" stroke="' + strokeFor(s, j) + '"/>').join("");
 }
 
-let spin = 0, breath = 1;
-function draw(open = 1, from) {
-  const s = from || state;
-  const art = $("art");
-  art.innerHTML = '<g fill="none" stroke-width="' + s.weight + '" stroke-opacity="' + s.alpha + '" stroke-linejoin="round" transform="rotate(' + spin.toFixed(2) + ' 200 200)">'
-    + pathsMarkup(s, open * breath, 400, state.motion === "still" ? 1 : .6) + "</g>";
+// The glow: two soft blurred copies of the lines (a tight one and a wide one) under the sharp lines,
+// plus a faint halo of light behind the whole pattern. "g" runs from 0 (off) to about 1.6 (the peak of a heartbeat).
+function glowDefs(s, g, selective = s.glowOn !== "all") {
+  if (g < .005) return "";
+  // When only some lines glow, the light stays close to them, like lit threads, instead of filling the whole pattern.
+  const tight = (selective ? .8 + 1.4 * g : 1.2 + 2.5 * g).toFixed(2), wide = (selective ? 3 + 6 * g : 6 + 16 * g).toFixed(2);
+  const strength = Math.min(3.6, (selective ? 3.2 : 2.6) * g).toFixed(3), halo = selective ? .45 : 1;
+  return '<defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">'
+    + '<feGaussianBlur in="SourceGraphic" stdDeviation="' + tight + '" result="tight"/>'
+    + '<feGaussianBlur in="SourceGraphic" stdDeviation="' + wide + '" result="wide"/>'
+    + '<feMerge result="both"><feMergeNode in="wide"/><feMergeNode in="tight"/></feMerge>'
+    + '<feComponentTransfer in="both" result="soft"><feFuncA type="linear" slope="' + strength + '"/></feComponentTransfer>'
+    + '<feMerge><feMergeNode in="soft"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    + '<radialGradient id="halo"><stop offset="0" stop-color="' + s.line + '" stop-opacity="' + Math.min(.5, .32 * g * halo).toFixed(3) + '"/>'
+    + '<stop offset=".55" stop-color="' + s.line + '" stop-opacity="' + Math.min(.18, .1 * g * halo).toFixed(3) + '"/>'
+    + '<stop offset="1" stop-color="' + s.line + '" stop-opacity="0"/></radialGradient></defs>'
+    + '<circle cx="200" cy="200" r="200" fill="url(#halo)"/>';
+}
+// Which lines glow: all of them, every 2nd, every 3rd, or a single one. "shift" moves the glow along to other lines
+// (Pulse moves it one line further on every heartbeat).
+const GLOW_ON = { all: 1, "2": 2, "3": 3, one: 0 };
+function glows(s, j, shift) {
+  const step = GLOW_ON[s.glowOn] ?? 1;
+  if (step === 1) return true;
+  const n = step || s.layers;                                  // "one": exactly one line out of all of them
+  return (j + shift) % n === 0;
 }
 
-// A full, standalone SVG file of the current pattern.
+// The sharp lines, split in two: lines without glow first, then the glowing lines on top through the glow filter.
+// When only some lines glow, the others dim a little so the lit ones stand out.
+function patternMarkup(s, open, quality, g, shift) {
+  const plain = [], lit = [];
+  const selective = s.glowOn !== "all";
+  layerPaths(s, open, 400, quality).forEach((d, j) => {
+    const path = '<path d="' + d + '" stroke="' + strokeFor(s, j) + '"/>';
+    (g >= .005 && glows(s, j, shift) ? lit : plain).push(path);
+  });
+  const dim = selective && lit.length ? 1 - .5 * Math.min(1, g) : 1;
+  const attrs = 'fill="none" stroke-width="' + s.weight + '" stroke-linejoin="round"';
+  return (plain.length ? '<g ' + attrs + ' stroke-opacity="' + (s.alpha * dim).toFixed(3) + '">' + plain.join("") + "</g>" : "")
+    + (lit.length ? '<g ' + attrs + ' stroke-opacity="' + (selective ? Math.min(1, s.alpha + .15) : s.alpha) + '" filter="url(#glow)">' + lit.join("") + "</g>" : "");
+}
+
+let spin = 0, breath = 1, beat = 0, shift = 0;
+function draw(open = 1, from) {
+  const s = from || state;
+  const g = state.glow * (state.motion === "pulse" ? .45 + 1.15 * beat : 1);
+  const k = 1 + .018 * beat;                                   // the pattern swells slightly on each beat
+  const transform = "rotate(" + spin.toFixed(2) + " 200 200)" + (beat ? " translate(200 200) scale(" + k.toFixed(4) + ") translate(-200 -200)" : "");
+  $("art").innerHTML = glowDefs(state, g) + '<g transform="' + transform + '">'
+    + patternMarkup({ ...s, glowOn: state.glowOn }, open * breath, state.motion === "still" ? 1 : .6, g, shift) + "</g>";
+}
+
+// A full, standalone SVG file of the current pattern, glow included.
 function svgFile(px = 2048) {
   const bg = { night: "#0d0e14", paper: "#f3efe6" }[state.bg];
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="' + px + '" height="' + px + '">'
     + (bg ? '<rect width="400" height="400" fill="' + bg + '"/>' : "")
-    + '<g fill="none" stroke-width="' + state.weight + '" stroke-opacity="' + state.alpha + '" stroke-linejoin="round">'
-    + pathsMarkup(state, 1, 400, 1) + "</g></svg>";
+    + glowDefs(state, state.glow) + patternMarkup(state, 1, 1, state.glow, 0) + "</svg>";
 }
 
 function updateStat() {
@@ -117,14 +166,23 @@ function tick(now) {
   last = now;
   if (state.motion === "spin") spin = (spin + dt * .006) % 360;
   if (state.motion === "breathe") breath = .82 + .18 * (.5 + .5 * Math.cos(now / 900));
+  if (state.motion === "pulse") { beat = heartbeat(now); shift = Math.floor(now / 1150); }
   if (!folding) draw();
   requestAnimationFrame(tick);
+}
+// A heartbeat: a strong beat, a softer one right after, then a rest. Returns 0 (rest) to about 1 (the peak).
+function heartbeat(now) {
+  const t = (now % 1150) / 1150;
+  const pulse = (at, width) => Math.exp(-(((t - at) / width) ** 2));
+  return Math.min(1, pulse(.08, .05) + .65 * pulse(.3, .06));
 }
 function setMotion(m) {
   const was = state.motion;
   state.motion = m;
   if (m !== "breathe") breath = 1;
   if (m !== "spin") spin = 0;
+  if (m !== "pulse") beat = shift = 0;
+  if (m === "pulse" && state.glow < .2) { state.glow = .6; paintControls(); }   // a heartbeat needs light to beat with
   document.querySelectorAll("[data-motion]").forEach(b => b.setAttribute("aria-checked", b.dataset.motion === m));
   if (was === "still" && m !== "still") requestAnimationFrame(tick);
   if (m === "still") draw();
@@ -153,6 +211,7 @@ function rangeRow([key, label, min, max, step, fmt]) {
 const rows = [];
 SHAPE.forEach(c => { const r = rangeRow(c); rows.push(r); $("shape").append(r); });
 DETAIL.forEach(c => { const r = rangeRow(c); rows.push(r); $("detail").append(r); });
+LIGHT.forEach(c => { const r = rangeRow(c); rows.push(r); $("light").append(r); });
 
 PRESETS.forEach((p, i) => {
   const b = document.createElement("button");
@@ -183,6 +242,11 @@ $("line").addEventListener("input", e => setColor(e.target.value));
 $("line2").addEventListener("input", e => { state.line2 = e.target.value; draw(); changed(); });
 $("twoTone").addEventListener("change", e => { state.twoTone = e.target.checked; paintControls(); draw(); changed(); });
 document.querySelectorAll("[data-bg]").forEach(b => b.addEventListener("click", () => { state.bg = b.dataset.bg; paintControls(); changed(); }));
+document.querySelectorAll("[data-glow-on]").forEach(b => b.addEventListener("click", () => {
+  state.glowOn = b.dataset.glowOn;
+  if (state.glow < .2) state.glow = .6;                        // choosing which lines glow should show some glow
+  paintControls(); draw(); changed();
+}));
 document.querySelectorAll("[data-motion]").forEach(b => b.addEventListener("click", () => { setMotion(b.dataset.motion); changed(); }));
 
 function setColor(c) { state.line = c.toLowerCase(); paintControls(); draw(); changed(); }
@@ -204,6 +268,7 @@ function paintControls() {
   $("line2").disabled = !state.twoTone;
   $("twoTone").checked = state.twoTone;
   document.querySelectorAll("[data-bg]").forEach(b => b.setAttribute("aria-checked", b.dataset.bg === state.bg));
+  document.querySelectorAll("[data-glow-on]").forEach(b => b.setAttribute("aria-checked", b.dataset.glowOn === state.glowOn));
   document.querySelectorAll("[data-motion]").forEach(b => b.setAttribute("aria-checked", b.dataset.motion === state.motion));
   $("plate").className = "plate " + state.bg;
   paintAccent();
@@ -214,16 +279,17 @@ function paintControls() {
 // The whole pattern lives in the address, e.g. #p=24&l=18&d=0.16..., so a copied link reopens it exactly.
 function toHash() {
   const q = new URLSearchParams();
-  CONTROLS.forEach(([key, , , , , , short]) => q.set(short, +state[key].toFixed(3)));
+  SAVED.forEach(([key, , , , , , short]) => q.set(short, +state[key].toFixed(3)));
   q.set("c", state.line.slice(1));
   if (state.twoTone) q.set("c2", state.line2.slice(1));
+  if (state.glowOn !== "all") q.set("gl", state.glowOn);
   q.set("bg", state.bg);
   q.set("m", state.motion);
   return "#" + q;
 }
 function fromHash() {
   const q = new URLSearchParams(location.hash.slice(1));
-  CONTROLS.forEach(([key, , min, max, step, , short]) => {
+  SAVED.forEach(([key, , min, max, step, , short]) => {
     const v = Number(q.get(short));
     if (q.has(short) && Number.isFinite(v)) state[key] = clamp(step >= 1 ? Math.round(v) : v, min, max);
   });
@@ -231,7 +297,8 @@ function fromHash() {
   state.line = hex(q.get("c")) || state.line;
   if (hex(q.get("c2"))) { state.line2 = hex(q.get("c2")); state.twoTone = true; }
   if (["night", "paper", "none"].includes(q.get("bg"))) state.bg = q.get("bg");
-  if (["still", "breathe", "spin"].includes(q.get("m"))) state.motion = q.get("m");
+  state.glowOn = q.get("gl") in GLOW_ON ? q.get("gl") : "all";
+  if (["still", "breathe", "spin", "pulse"].includes(q.get("m"))) state.motion = q.get("m");
 }
 let hashTimer;
 function changed() {

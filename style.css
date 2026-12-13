@@ -72,6 +72,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .name { color: var(--muted); }
 .row output { font: 400 13px/18px var(--mono); text-align: right; color: var(--text); }
 .colors { grid-template-columns: 92px 1fr auto; }
+#glowOn button { padding: 4px 8px; }
 .check { grid-template-columns: 18px 1fr auto; cursor: pointer; }
 .check input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
@@ -96,6 +97,8 @@ input[type="color"]::-webkit-color-swatch-wrapper { padding: 3px; }
 input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
 input[type="color"]:disabled { opacity: .35; cursor: default; }
 
+.hint { color: var(--faint); font-size: 13px; line-height: 18px; padding: 4px 0 8px; }
+.hint b { color: var(--muted); font-weight: 500; }
 footer { text-align: center; color: var(--faint); padding: 24px 0 0; font-size: 13px; }
 kbd { font: 400 12px/1 var(--mono); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--fill); color: var(--muted); }
 
