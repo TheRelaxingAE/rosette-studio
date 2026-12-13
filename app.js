@@ -32,7 +32,7 @@ const BASE = { petals: 5, layers: 4, depth: .36, twist: 0, taper: 0, ripple: 0, 
 const PRESETS = [
   ["Classic", {}],
   ["Pro", { petals: 8, layers: 6 }],
-  ["Ultimate", { petals: 11, layers: 8 }],
+  ["Ultimate", { petals: 10, layers: 2, depth: .44, twist: .99, taper: .04, ripple: .45, freq: 6, weight: .2, alpha: 1 }],
   ["Banknote", { petals: 18, layers: 12, depth: .22, ripple: .3, freq: 2, weight: .5 }],
   ["Watch dial", { petals: 30, layers: 22, depth: .12, taper: .02, weight: .45 }],
   ["Bloom", { petals: 7, layers: 14, depth: .44, twist: .18, taper: .02, weight: .5 }],
@@ -40,7 +40,7 @@ const PRESETS = [
   ["Spiral", { petals: 9, layers: 30, depth: .3, twist: .5, taper: .022, weight: .45 }],
 ].map(([name, values]) => ({ name, values: { ...BASE, ...values } }));
 
-let state = { ...BASE, line: COLORS[0], line2: "#7cc4ff", twoTone: false, glow: .35, glowOn: "all", bg: "night", motion: reduced ? "still" : "spin" };
+let state = { ...BASE, line: COLORS[0], line2: "#7cc4ff", twoTone: false, glow: .55, glowOn: "all", bg: "night", motion: reduced ? "still" : "spin" };
 
 // ---------- Drawing ----------
 
@@ -217,7 +217,7 @@ PRESETS.forEach((p, i) => {
   const b = document.createElement("button");
   b.type = "button"; b.className = "preset"; b.dataset.i = i;
   b.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".35" stroke-opacity=".9">'
-    + layerPaths({ ...p.values, layers: Math.min(p.values.layers, 14), taper: p.values.taper }, 1, 64, .5).map(d => '<path d="' + d + '"/>').join("")
+    + layerPaths({ ...p.values, layers: Math.min(p.values.layers, 14), taper: p.values.taper }, 1, 64, 1).map(d => '<path d="' + d + '"/>').join("")
     + "</g></svg><span></span>";
   b.querySelector("span").textContent = p.name;
   b.addEventListener("click", () => { morph({ ...p.values }); markPreset(); paintControls(); changed(); });

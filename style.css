@@ -72,7 +72,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 .name { color: var(--muted); }
 .row output { font: 400 13px/18px var(--mono); text-align: right; color: var(--text); }
 .colors { grid-template-columns: 92px 1fr auto; }
-#glowOn button { padding: 4px 8px; }
+#glowOn button { padding: 4px 12px; }
 .check { grid-template-columns: 18px 1fr auto; cursor: pointer; }
 .check input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 

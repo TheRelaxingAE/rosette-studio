@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#0a0b10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f5c84b'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%2317130a' stroke-width='4'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fonts.css?v=3">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="wrap">
@@ -71,10 +71,10 @@
         <div class="row colors">
           <span class="name">Glow on</span>
           <div class="seg" id="glowOn" role="radiogroup" aria-label="Which lines glow">
-            <button type="button" role="radio" data-glow-on="all">All</button>
-            <button type="button" role="radio" data-glow-on="2">Every 2nd</button>
-            <button type="button" role="radio" data-glow-on="3">Every 3rd</button>
-            <button type="button" role="radio" data-glow-on="one">One</button>
+            <button type="button" role="radio" data-glow-on="all" aria-label="All lines">All</button>
+            <button type="button" role="radio" data-glow-on="2" aria-label="Every 2nd line">2nd</button>
+            <button type="button" role="radio" data-glow-on="3" aria-label="Every 3rd line">3rd</button>
+            <button type="button" role="radio" data-glow-on="one" aria-label="One line">One</button>
           </div>
         </div>
         <p class="hint">Light just a few lines for a finer, more premium look. Choose <b>Pulse</b> and the glow beats like a heart, moving to the next line on every beat.</p>
@@ -103,6 +103,6 @@
   <footer>Made with plain HTML, CSS, and JavaScript. Press <kbd>R</kbd> for a random pattern.</footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

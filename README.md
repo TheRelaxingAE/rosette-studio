@@ -8,7 +8,7 @@
 
 ## What you can do
 
-- **Start from a preset.** Eight starting points, from a simple five-petal rosette to banknote borders, watch dials, and spirals. Switching presets folds the current pattern into a ring and opens the next one.
+- **Start from a preset.** Eight starting points, from a simple five-petal rosette to starbursts, banknote borders, watch dials, and spirals. Switching presets folds the current pattern into a ring and opens the next one.
 - **Shape every line.** Sliders for petals, layers, depth, twist, taper, ripple, line width, and opacity. The preview updates as you drag.
 - **Pick your colors.** Five line colors or any custom color, an optional second color for alternating layers, and a night, paper, or transparent background.
 - **Add light.** A glow slider gives the lines a soft light and puts a halo behind the pattern. Light every line, every 2nd or 3rd, or just one, for a finer, more premium look.
